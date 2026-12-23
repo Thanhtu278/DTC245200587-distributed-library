@@ -281,13 +281,100 @@ Toàn bộ 4 container chạy trên mạng riêng `library-network` (`bridge`) v
 | TC-07 | **Kiểm thử chịu lỗi:** `docker compose stop reservation-worker`, gửi `POST /reservations`, sau đó `docker compose start reservation-worker` | Khi Worker dừng, API vẫn nhận và lưu `Pending`, message tồn tại trong RabbitMQ (`Ready=1`); khi Worker bật lại, tự động xử lý thành `Reserved` và `ACK` | Đạt |
 | TC-08 | **Kiểm thử đồng thời:** gửi 5 request song song cho `BookId=3` (`1/1` bản) | Đúng `1` yêu cầu `Reserved`, `4` yêu cầu `Rejected`, `AvailableCopies = 0/1` (không bị âm) | Đạt |
 
-> **Gợi ý hoàn thiện bản nộp báo cáo (PDF/Word):** Chụp và chèn trực tiếp các ảnh minh họa thực tế trên máy cá nhân khi demo vào mục này:
-> 1. Ảnh `docker compose ps` hiển thị 4 container hoạt động & healthy.
-> 2. Ảnh giao diện RabbitMQ Management (`http://localhost:15672`) hiển thị queue `reservation.requests` (kể cả lúc có message `Ready` khi Worker dừng).
-> 3. Ảnh log `docker compose logs library-api reservation-worker` có cùng `CorrelationId` xuyên suốt `API -> RabbitMQ -> Worker -> DB`.
-> 4. Ảnh màn hình `Library.Client` chạy luồng 5 trạng thái (`Pending -> Reserved -> Borrowed -> Returned`) và kịch bản đồng thời (menu 9).
+### 7.2. Hình ảnh minh chứng kết quả kiểm thử
 
-### 7.2. Đánh giá ưu điểm và hạn chế
+#### 7.2.1. Hạ tầng Docker Compose và tra cứu danh sách sách
+
+<p align="center">
+  <img src="screenshots/image1.png" alt="Trạng thái 4 container Docker Compose" width="95%" />
+</p>
+<p align="center">
+  <em>Hình 7.1: Trạng thái khởi chạy 4 container (<code>library-api</code>, <code>reservation-worker</code>, <code>library-rabbitmq</code> đạt <code>healthy</code>, <code>library-sqlserver</code> đạt <code>healthy</code>) qua lệnh <code>docker compose ps</code>.</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/image2.png" alt="Library.Client kết nối API và tra cứu danh sách sách" width="90%" />
+</p>
+<p align="center">
+  <em>Hình 7.2: Ứng dụng <code>Library.Client</code> kiểm tra sức khỏe <code>GET /health</code> (<code>200 OK</code>, <code>database: Connected</code>) và tra cứu 6 đầu sách mẫu qua <code>GET /books</code>.</em>
+</p>
+
+#### 7.2.2. Vòng đời đặt mượn (5 trạng thái + lịch sử)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/image3.png" alt="Pending đến Reserved" width="100%" /><br/>
+      <sub><b>(a) Pending &rarr; Reserved</b> (sách ID 1, đơn <code>89cb3df7-e47b-47eb-a366-0bfcb96c2f1c</code>, <code>cli-3339c67d</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/image6.png" alt="Reserved đến Borrowed" width="100%" /><br/>
+      <sub><b>(b) Reserved &rarr; Borrowed</b> (chức năng 7 — xác nhận nhận sách, đơn <code>89cb3df7-e47b-47eb-a366-0bfcb96c2f1c</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/image7.png" alt="Borrowed đến Returned" width="100%" /><br/>
+      <sub><b>(c) Borrowed &rarr; Returned</b> (chức năng 8 — xác nhận trả sách, hoàn lại bản khả dụng cho đơn <code>89cb3df7-e47b-47eb-a366-0bfcb96c2f1c</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/image4.png" alt="Pending đến Rejected sách ID 4" width="100%" /><br/>
+      <sub><b>(d) Pending &rarr; Rejected</b> (sách ID 4 <em>Domain-Driven Design</em> 0/1 bản, đơn <code>c0f8bb31-6ed7-437a-9ae1-d0f5b1784c35</code>, <code>cli-c4439e0a</code>)</sub>
+    </td>
+  </tr>
+</table>
+<p align="center">
+  <em>Hình 7.3: Minh chứng đầy đủ vòng đời 5 trạng thái đặt mượn (<code>Pending</code>, <code>Reserved</code>, <code>Borrowed</code>, <code>Returned</code> và <code>Rejected</code>).</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/image8.png" alt="Lịch sử đặt mượn của người dùng UserId=1" width="90%" />
+</p>
+<p align="center">
+  <em>Hình 7.4: Tra cứu lịch sử đặt/mượn mục 6 của <code>UserId = 1</code> (<code>GET /users/1/reservations</code>), hiển thị đầy đủ <code>ReservationId</code> và <code>CorrelationId</code>: <code>89cb3df7-e47b-47eb-a366-0bfcb96c2f1c</code> (<code>cli-3339c67d</code>, <code>Returned</code>), <code>c0f8bb31-6ed7-437a-9ae1-d0f5b1784c35</code> (<code>cli-c4439e0a</code>, <code>Rejected</code>), <code>ac742fcd-7f2c-42d6-a97e-1bff8a9d6001</code> (<code>race-01-25a4ef</code>, <code>Reserved</code>) và <code>dc4c26e2-0366-4252-b521-b53223c6ff48</code> (<code>race-04-4eab51</code>, <code>Rejected</code>).</em>
+</p>
+
+#### 7.2.3. Log `CorrelationId` xuyên suốt
+
+<p align="center">
+  <img src="screenshots/image9.png" alt="Log docker compose truy vết đơn 89cb3df7-e47b-47eb-a366-0bfcb96c2f1c" width="98%" />
+</p>
+<p align="center">
+  <em>Hình 7.5: Log truy vết từ <code>docker compose logs library-api reservation-worker | findstr /i "89cb3df7-e47b-47eb-a366-0bfcb96c2f1c"</code> cho đơn <code>89cb3df7-e47b-47eb-a366-0bfcb96c2f1c</code> (<code>CorrelationId = cli-3339c67d</code>): (1) <code>API -&gt; DB</code> lưu <code>Pending</code> lúc <code>15:26:39.954</code>; (2) <code>API -&gt; RabbitMQ</code> publish <code>ReservationRequestedEvent</code> vào exchange <code>library.events</code> / queue <code>reservation.requests</code> lúc <code>15:26:40.075</code>; (3) <code>Worker &lt;- RabbitMQ -&gt; DB</code> nhận message (<code>DeliveryTag=1</code>), cập nhật <code>ResultStatus=Reserved</code> (<code>RemainingCopies=2/3</code>) lúc <code>15:26:40.366</code> và gửi <code>ACK</code> lúc <code>15:26:40.368</code>; (4) <code>API -&gt; DB</code> xử lý <code>GET /reservations/...</code> (<code>200</code>), <code>POST .../borrow</code> (<code>Reserved -&gt; Borrowed</code> lúc <code>15:36:35.790</code>) và <code>POST .../return</code> (<code>Borrowed -&gt; Returned</code>, hoàn lại <code>AvailableCopies=3/3</code> lúc <code>15:37:17.144</code>).</em>
+</p>
+
+#### 7.2.4. Test chịu lỗi (Fault Tolerance)
+
+<table>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="screenshots/image10.png" alt="API trả 202 Accepted Pending khi dừng worker" width="100%" /><br/>
+      <sub><b>(a)</b> Dừng <code>reservation-worker</code>: API vẫn trả <code>202 Accepted</code> / <code>Pending</code> cho đơn <code>de1f27bb-b80a-44d1-9791-ee5758aa1c61</code> (<code>cli-22210c38</code>)</sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="screenshots/image11.png" alt="RabbitMQ queue reservation.requests Ready = 1" width="100%" /><br/>
+      <sub><b>(b)</b> RabbitMQ Management: queue bền vững <code>reservation.requests</code> lưu giữ <code>Ready = 1</code>, <code>Unacked = 0</code>, <code>Total = 1</code></sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="screenshots/image12.png" alt="Tra cứu mục 5 sau khi bật lại worker đã chuyển Reserved" width="100%" /><br/>
+      <sub><b>(c)</b> Bật lại <code>reservation-worker</code> và tra cứu mục 5: đơn <code>de1f27bb-b80a-44d1-9791-ee5758aa1c61</code> tự chuyển <code>Reserved</code> (<code>15:49:16 &rarr; 15:53:31</code>)</sub>
+    </td>
+  </tr>
+</table>
+<p align="center">
+  <em>Hình 7.6: Kiểm thử khả năng chịu lỗi và tự phục hồi khi <code>reservation-worker</code> tạm dừng rồi khởi động lại.</em>
+</p>
+
+#### 7.2.5. Kiểm thử đặt mượn đồng thời (chống Race Condition)
+
+<p align="center">
+  <img src="screenshots/image5.png" alt="Kiểm thử đặt mượn đồng thời sách ID 3" width="92%" />
+</p>
+<p align="center">
+  <em>Hình 7.7: Kết quả chức năng 9 gửi 5 yêu cầu đặt mượn song song cho sách ID 3 (<em>Distributed Systems: Principles and Paradigms</em>, <code>1/1</code> bản): đúng <code>1</code> đơn <code>Reserved</code> (<code>ac742fcd-7f2c-42d6-a97e-1bff8a9d6001</code>), <code>4</code> đơn <code>Rejected</code>, <code>Pending = 0</code>, số bản còn lại <code>0/1</code> (không bị âm).</em>
+</p>
+
+### 7.3. Đánh giá ưu điểm và hạn chế
 - **Ưu điểm:**
   - Kiến trúc phân tán rõ ràng, đúng đặc thù bài toán xử lý bất đồng bộ qua RabbitMQ.
   - Chống race condition chặt chẽ ở cả tầng giao dịch SQL Server (`UPDLOCK, ROWLOCK`) lẫn ràng buộc `CHECK`, đồng thời đảm bảo tính lũy đẳng (idempotent consumer).
