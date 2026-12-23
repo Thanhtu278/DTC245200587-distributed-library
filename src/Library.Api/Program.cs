@@ -367,6 +367,7 @@ app.MapPost("/reservations/{id:guid}/borrow", async (
 
     return await strategy.ExecuteAsync(async () =>
     {
+        db.ChangeTracker.Clear();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
 
         var reservation = await db.Reservations
@@ -438,6 +439,7 @@ app.MapPost("/reservations/{id:guid}/return", async (
 
     return await strategy.ExecuteAsync(async () =>
     {
+        db.ChangeTracker.Clear();
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
 
         var reservation = await db.Reservations

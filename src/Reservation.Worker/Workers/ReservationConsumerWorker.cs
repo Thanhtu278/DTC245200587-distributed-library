@@ -253,6 +253,7 @@ public sealed class ReservationConsumerWorker(
 
         await strategy.ExecuteAsync(async () =>
         {
+            db.ChangeTracker.Clear();
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
 
             // 1. Lock the reservation row to guarantee idempotency across concurrent deliveries/retries.
