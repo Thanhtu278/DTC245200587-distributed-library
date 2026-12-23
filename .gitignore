@@ -1,0 +1,37 @@
+# .NET build outputs
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# IDE / Editor
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+appsettings.Local.json
+secrets.json
+
+# Logs & OS artifacts
+*.log
+logs/
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Test & coverage
+TestResults/
+coverage/
+*.trx
