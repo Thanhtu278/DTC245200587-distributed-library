@@ -1,0 +1,108 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: library-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Please copy .env.example to .env and set MSSQL_SA_PASSWORD}"
+    ports:
+      - "${DB_PORT:-1433}:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "if [ -x /opt/mssql-tools18/bin/sqlcmd ]; then /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b -o /dev/null; else /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null; fi"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    networks:
+      - library-network
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: library-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:?Please copy .env.example to .env and set RABBITMQ_USER}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASS:?Please copy .env.example to .env and set RABBITMQ_PASS}"
+      RABBITMQ_DEFAULT_VHOST: "${RABBITMQ_VHOST:-/}"
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - library-network
+    restart: unless-stopped
+
+  library-api:
+    build:
+      context: .
+      dockerfile: src/Library.Api/Dockerfile
+    container_name: library-api
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__LibraryDb: "Server=db,1433;Database=${DB_NAME:-DistributedLibraryDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Missing MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "${RABBITMQ_USER:?Missing RABBITMQ_USER}"
+      RabbitMq__Password: "${RABBITMQ_PASS:?Missing RABBITMQ_PASS}"
+      RabbitMq__VirtualHost: "${RABBITMQ_VHOST:-/}"
+      RabbitMq__ExchangeName: "${RABBITMQ_EXCHANGE:-library.events}"
+      RabbitMq__QueueName: "${RABBITMQ_QUEUE:-reservation.requests}"
+      RabbitMq__RoutingKey: "${RABBITMQ_ROUTING_KEY:-reservation.requested}"
+    ports:
+      - "${LIBRARY_API_PORT:-5080}:8080"
+    networks:
+      - library-network
+    restart: unless-stopped
+
+  reservation-worker:
+    build:
+      context: .
+      dockerfile: src/Reservation.Worker/Dockerfile
+    container_name: reservation-worker
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: "Production"
+      ConnectionStrings__LibraryDb: "Server=db,1433;Database=${DB_NAME:-DistributedLibraryDb};User Id=sa;Password=${MSSQL_SA_PASSWORD:?Missing MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;"
+      RabbitMq__HostName: "rabbitmq"
+      RabbitMq__Port: "5672"
+      RabbitMq__UserName: "${RABBITMQ_USER:?Missing RABBITMQ_USER}"
+      RabbitMq__Password: "${RABBITMQ_PASS:?Missing RABBITMQ_PASS}"
+      RabbitMq__VirtualHost: "${RABBITMQ_VHOST:-/}"
+      RabbitMq__ExchangeName: "${RABBITMQ_EXCHANGE:-library.events}"
+      RabbitMq__QueueName: "${RABBITMQ_QUEUE:-reservation.requests}"
+      RabbitMq__RoutingKey: "${RABBITMQ_ROUTING_KEY:-reservation.requested}"
+    networks:
+      - library-network
+    restart: unless-stopped
+
+networks:
+  library-network:
+    driver: bridge
+
+volumes:
+  sqlserver_data:
+  rabbitmq_data:
