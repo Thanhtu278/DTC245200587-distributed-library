@@ -77,7 +77,7 @@ public static class DbInitializer
                     new()
                     {
                         StudentCode = "DTC245200587",
-                        FullName = "Nguyễn Thanh Tú",
+                        FullName = "Ma Thị Thanh Tú",
                         Email = "dtc245200587@ictu.edu.vn",
                         CreatedAtUtc = now
                     },

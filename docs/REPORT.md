@@ -2,7 +2,7 @@
 ## Học phần: Phát triển ứng dụng phân tán
 
 - **Đề tài 20:** Hệ thống thư viện và đặt mượn sách phân tán
-- **Sinh viên thực hiện:** Nguyễn Thanh Tú
+- **Sinh viên thực hiện:** Ma Thị Thanh Tú
 - **Mã sinh viên:** `DTC245200587`
 - **Mã nguồn GitHub:** `https://github.com/Thanhtu278/DTC245200587-distributed-library`
 - **Công nghệ chính:** C#, .NET 10, ASP.NET Core Minimal API, Entity Framework Core 10, SQL Server 2022, RabbitMQ 4, Docker & Docker Compose
@@ -190,7 +190,7 @@ erDiagram
 
 ### 4.3. Dữ liệu mẫu khởi tạo tự động (Seed Data)
 `DbInitializer` tự động tạo schema và chèn dữ liệu mẫu (an toàn khi nhiều container khởi động đồng thời):
-- **3 người dùng:** `DTC245200587` (Nguyễn Thanh Tú), `DTC245200101` (Trần Minh Quân), `DTC245200102` (Lê Thị Thu Hà).
+- **3 người dùng:** `DTC245200587` (Ma Thị Thanh Tú), `DTC245200101` (Trần Minh Quân), `DTC245200102` (Lê Thị Thu Hà).
 - **6 đầu sách:** Bao gồm sách có nhiều bản (3-4 bản), sách chỉ còn đúng **1 bản** (*Distributed Systems: Principles and Paradigms*) để kiểm thử tranh chấp đồng thời, và sách **0 bản khả dụng** (*Domain-Driven Design*, gắn kèm 1 lượt `Borrowed` mẫu của User 2 để đảm bảo tổng số bản nhất quán toán học) nhằm kiểm thử ngay nhánh `Rejected`.
 
 ### 4.4. Đặc tả REST API

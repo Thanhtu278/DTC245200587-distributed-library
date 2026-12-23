@@ -1,7 +1,7 @@
 # Đề tài 20 — Hệ thống Thư viện và Đặt mượn Sách Phân tán
 
 - **Học phần:** Phát triển ứng dụng phân tán
-- **Sinh viên:** Nguyễn Thanh Tú (`DTC245200587`)
+- **Sinh viên:** Ma Thị Thanh Tú (`DTC245200587`)
 - **Repository:** `https://github.com/Thanhtu278/DTC245200587-distributed-library`
 - **Nền tảng:** C#, .NET 10, ASP.NET Core Minimal API, EF Core 10 + SQL Server 2022, RabbitMQ 4, Docker Compose
 
@@ -154,7 +154,7 @@ dotnet run --project src/Library.Client -- --api http://localhost:5080
 ```
 
 Dữ liệu mẫu được seed tự động khi khởi động lần đầu:
-- **Users:** `1` (`DTC245200587` - Nguyễn Thanh Tú), `2` (`DTC245200101` - Trần Minh Quân), `3` (`DTC245200102` - Lê Thị Thu Hà).
+- **Users:** `1` (`DTC245200587` - Ma Thị Thanh Tú), `2` (`DTC245200101` - Trần Minh Quân), `3` (`DTC245200102` - Lê Thị Thu Hà).
 - **Books:**
   - `1`: *Clean Architecture* (`3/3` bản khả dụng)
   - `2`: *Designing Data-Intensive Applications* (`2/2` bản khả dụng)
